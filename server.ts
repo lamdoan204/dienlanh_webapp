@@ -4,12 +4,15 @@ import { createServer as createViteServer } from "vite";
 import nodemailer from "nodemailer";
 import dotenv from "dotenv";
 import { addressRouter } from "./server/addressRoutes";
+import { ARTICLE_HTML, htmlFile } from "./server/seoPages";
+import { resolvePage } from "./src/routes";
+import { PRIVATE_PAGE_TITLES, PUBLIC_PAGES } from "./src/pageMetadata";
 
 dotenv.config({ override: true });
 
 async function startServer() {
   const app = express();
-  const PORT = 3000;
+  const PORT = Number(process.env.PORT || 3000);
 
   app.use(express.json());
 
@@ -268,7 +271,8 @@ async function startServer() {
   });
 
   // Vite middleware for development
-  if (process.env.NODE_ENV !== "production") {
+  const production = process.env.NODE_ENV === "production" || process.argv.includes("--production");
+  if (!production) {
     const vite = await createViteServer({
       server: { middlewareMode: true },
       appType: "spa",
@@ -276,9 +280,30 @@ async function startServer() {
     app.use(vite.middlewares);
   } else {
     const distPath = path.join(process.cwd(), 'dist');
-    app.use(express.static(distPath));
+    app.get('*', (req, res, next) => {
+      const page = resolvePage(req.path);
+      if (!page || (!page.slug && !PUBLIC_PAGES[page.tab] && !PRIVATE_PAGE_TITLES[page.tab])) {
+        return next();
+      }
+
+      if (req.path !== page.path) {
+        const query = req.originalUrl.slice(req.path.length);
+        return res.redirect(301, page.path + query);
+      }
+
+      if (PRIVATE_PAGE_TITLES[page.tab]) res.set('X-Robots-Tag', 'noindex');
+      return res.sendFile(page.slug ? ARTICLE_HTML : htmlFile(page.tab), { root: distPath });
+    });
+
+    app.use('/_pages', (_req, res) => {
+      res.status(404).sendFile('404.html', { root: distPath });
+    });
+    app.use(express.static(distPath, { index: false, redirect: false }));
     app.get('*', (req, res) => {
-      res.sendFile(path.join(distPath, 'index.html'));
+      if (req.path === '/api' || req.path.startsWith('/api/')) {
+        return res.status(404).json({ error: 'Không tìm thấy API' });
+      }
+      return res.status(404).sendFile('404.html', { root: distPath });
     });
   }
 

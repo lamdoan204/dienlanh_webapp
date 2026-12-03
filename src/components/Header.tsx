@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { ActiveTab, UserProfile } from '../types';
 import { Logo } from './Logo';
+import { PageLink } from './PageLink';
 
 interface HeaderProps {
   activeTab: ActiveTab;
@@ -57,21 +58,22 @@ export const Header: React.FC<HeaderProps> = ({ activeTab, setActiveTab, booking
         <div className="h-[66px] sm:h-[72px] flex items-center">
           <div className="flex justify-between items-center px-2.5 sm:px-4 lg:px-5 xl:px-6 w-full max-w-[1755px] mx-auto gap-[clamp(0.5rem,1vw,1.5rem)] flex-nowrap">
             {/* Logo */}
-            <button
-              onClick={() => setActiveTab('home')}
+            <PageLink
+              tab="home" navigate={setActiveTab}
               className="hover:opacity-90 transition-opacity text-left cursor-pointer shrink-0 whitespace-nowrap"
             >
               <Logo size="md" className="w-[212px] h-[68px] items-center shrink-0 whitespace-nowrap" />
-            </button>
+            </PageLink>
 
             {/* Desktop Nav with Fluid Auto-Scaling */}
             <nav className="hidden lg:flex items-center gap-[clamp(0.15rem,0.45vw,0.8rem)] w-[816px] h-[49px] min-w-0 justify-center">
               {navItems.map((item) => {
                 const isActive = activeTab === item.id;
                 return (
-                  <button
+                  <PageLink
                     key={item.id}
-                    onClick={() => setActiveTab(item.id)}
+                    tab={item.id}
+                    navigate={setActiveTab}
                     className={`px-[clamp(0.35rem,0.5vw,0.75rem)] py-1.5 rounded-lg font-semibold text-[clamp(13px,0.88vw,15.5px)] transition-all whitespace-nowrap cursor-pointer flex items-center gap-1 shrink-0 ${
                       isActive
                         ? 'text-[#005396] border-b-2 border-[#005396] font-bold bg-[#005396]/5'
@@ -84,7 +86,7 @@ export const Header: React.FC<HeaderProps> = ({ activeTab, setActiveTab, booking
                         {bookingCount}
                       </span>
                     )}
-                  </button>
+                  </PageLink>
                 );
               })}
             </nav>
@@ -127,12 +129,12 @@ export const Header: React.FC<HeaderProps> = ({ activeTab, setActiveTab, booking
                 >
                   <span className="material-symbols-outlined text-[22px] xl:text-[25px]">account_circle</span>
                 </button>
-                <button
-                  onClick={() => setActiveTab('booking')}
+                <PageLink
+                  tab="booking" navigate={setActiveTab}
                   className="px-[clamp(0.55rem,0.75vw,1rem)] py-1.5 bg-[#e9edff] text-[#005396] border border-[#005396]/20 rounded-xl font-semibold transition-all hover:bg-[#005396] hover:text-white active:scale-95 shadow-sm whitespace-nowrap min-h-[36px] xl:min-h-[40px] cursor-pointer text-[clamp(13px,0.88vw,15.5px)] flex items-center justify-center"
                 >
                   Đặt dịch vụ
-                </button>
+                </PageLink>
               </div>
 
               {/* Mobile Hotline Quick Button */}
@@ -201,10 +203,11 @@ export const Header: React.FC<HeaderProps> = ({ activeTab, setActiveTab, booking
             {navItems.map((item) => {
               const isActive = activeTab === item.id;
               return (
-                <button
+                <PageLink
                   key={item.id}
-                  onClick={() => {
-                    setActiveTab(item.id);
+                  tab={item.id}
+                  navigate={(tab) => {
+                    setActiveTab(tab);
                     setIsDrawerOpen(false);
                   }}
                   className={`flex items-center gap-3 px-4 py-3 rounded-lg transition-colors font-semibold min-h-[44px] whitespace-nowrap w-full text-left cursor-pointer ${
@@ -220,7 +223,7 @@ export const Header: React.FC<HeaderProps> = ({ activeTab, setActiveTab, booking
                       {bookingCount}
                     </span>
                   )}
-                </button>
+                </PageLink>
               );
             })}
           </nav>

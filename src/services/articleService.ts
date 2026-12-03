@@ -136,10 +136,10 @@ export const articleService = {
           return parsed;
         }
       }
+      localStorage.setItem(LOCAL_STORAGE_KEY, JSON.stringify(INITIAL_ARTICLES));
     } catch (e) {
-      console.error('Error reading posts from localStorage:', e);
+      console.error('Error accessing posts in localStorage:', e);
     }
-    localStorage.setItem(LOCAL_STORAGE_KEY, JSON.stringify(INITIAL_ARTICLES));
     return INITIAL_ARTICLES;
   },
 
@@ -263,7 +263,7 @@ export const articleService = {
         }
         const { data, error } = await query;
 
-        if (!error && data && data.length > 0) {
+        if (!error && data && (options?.publishedOnly || data.length > 0)) {
           list = data.map((row: any) => ({
             id: Number(row.id),
             title: row.title || '',

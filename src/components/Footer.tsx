@@ -1,6 +1,7 @@
 import React from 'react';
 import { ActiveTab, UserProfile } from '../types';
 import { Logo } from './Logo';
+import { PageLink } from './PageLink';
 
 interface FooterProps {
   setActiveTab: (tab: ActiveTab) => void;
@@ -33,40 +34,40 @@ export const Footer: React.FC<FooterProps> = ({ setActiveTab, userProfile }) => 
         {/* Col 3 */}
         <div className="col-span-1 flex flex-col gap-2 sm:gap-2.5">
           <h4 className="font-bold text-xs sm:text-sm text-[#141b2b] uppercase tracking-wider mb-0.5 sm:mb-1">Dịch vụ</h4>
-          <button
-            onClick={() => setActiveTab('pricing')}
+          <PageLink
+            tab="pricing" navigate={setActiveTab}
             className="text-[11.5px] sm:text-xs text-[#414751] hover:text-[#005396] hover:underline transition-all text-center sm:text-left cursor-pointer"
           >
             Bảng giá dịch vụ
-          </button>
+          </PageLink>
 
-          <button
-            onClick={() => setActiveTab('supplies')}
+          <PageLink
+            tab="supplies" navigate={setActiveTab}
             className="text-[11.5px] sm:text-xs text-[#414751] hover:text-[#005396] hover:underline transition-all text-center sm:text-left cursor-pointer"
           >
             Bảng giá thi công - vật tư
-          </button>
+          </PageLink>
 
-          <button
-            onClick={() => setActiveTab('articles')}
+          <PageLink
+            tab="articles" navigate={setActiveTab}
             className="text-[11.5px] sm:text-xs text-[#414751] hover:text-[#005396] hover:underline transition-all text-center sm:text-left cursor-pointer font-bold text-[#005396]"
           >
             Góc kiến thức &amp; Mẹo hay
-          </button>
+          </PageLink>
 
-          <button
-            onClick={() => setActiveTab('purchasing')}
+          <PageLink
+            tab="purchasing" navigate={setActiveTab}
             className="text-[11.5px] sm:text-xs text-[#414751] hover:text-[#005396] hover:underline transition-all text-center sm:text-left cursor-pointer"
           >
             Dịch vụ thu mua thiết bị
-          </button>
+          </PageLink>
           
-          <button
-            onClick={() => setActiveTab('booking')}
+          <PageLink
+            tab="booking" navigate={setActiveTab}
             className="text-[11.5px] sm:text-xs text-[#414751] hover:text-[#005396] hover:underline transition-all text-center sm:text-left cursor-pointer"
           >
             Đặt lịch khẩn cấp
-          </button>
+          </PageLink>
         </div>
 
         {/* Col 4 */}

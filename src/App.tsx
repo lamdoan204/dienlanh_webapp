@@ -16,19 +16,16 @@ import { SuppliesPricingPage } from './components/SuppliesPricingPage';
 import { KnowledgePage } from './components/KnowledgePage';
 import { authService } from './services/authService';
 import { customerService } from './services/customerService';
+import { PAGE_PATHS, resolvePage } from './routes';
+import { NOT_FOUND_TITLE, PRIVATE_PAGE_TITLES, PUBLIC_PAGES } from './pageMetadata';
+import { setPageMetadata } from './lib/setPageMetadata';
 
 export default function App() {
   const getInitialTabInfo = (profile: UserProfile | null): { tab: ActiveTab; notice: { title: string; message: string; type: 'admin' | 'history' | 'account' } | null } => {
-    const path = window.location.pathname.toLowerCase();
+    const tab = resolvePage(window.location.pathname)?.tab;
     const hash = window.location.hash.toLowerCase();
 
-    if (path.includes('/bang-gia-vat-tu') || path.includes('/supplies')) return { tab: 'supplies', notice: null };
-    if (path.includes('/goc-kien-thuc') || path.includes('/articles')) return { tab: 'articles', notice: null };
-    if (path.includes('/pricing') || path.includes('/bang-gia')) return { tab: 'pricing', notice: null };
-    if (path.includes('/booking') || path.includes('/dat-lich')) return { tab: 'booking', notice: null };
-    if (path.includes('/purchasing') || path.includes('/thu-mua')) return { tab: 'purchasing', notice: null };
-    
-    if (path.includes('/history') || path.includes('/lich-su')) {
+    if (tab === 'history') {
       if (!profile) {
         return {
           tab: 'auth',
@@ -42,7 +39,7 @@ export default function App() {
       return { tab: 'history', notice: null };
     }
 
-    if (path.includes('/account') || path.includes('/tai-khoan')) {
+    if (tab === 'account') {
       if (!profile) {
         return {
           tab: 'auth',
@@ -56,7 +53,7 @@ export default function App() {
       return { tab: 'account', notice: null };
     }
 
-    if (path.includes('/admin')) {
+    if (tab === 'admin') {
       if (!profile || profile.role !== 'admin') {
         return {
           tab: 'auth',
@@ -70,20 +67,20 @@ export default function App() {
       return { tab: 'admin', notice: null };
     }
 
-    if (path.includes('/auth') || path.includes('/dang-nhap')) return { tab: 'auth', notice: null };
+    if (tab && tab !== 'home') return { tab, notice: null };
 
-    if (hash.includes('bang-gia-vat-tu')) return { tab: 'supplies', notice: null };
-    if (hash.includes('goc-kien-thuc')) return { tab: 'articles', notice: null };
-    if (hash.includes('bang-gia')) return { tab: 'pricing', notice: null };
-    if (hash.includes('dat-lich')) return { tab: 'booking', notice: null };
-    if (hash.includes('thu-mua')) return { tab: 'purchasing', notice: null };
-    
+    const legacyTab = resolvePage('/' + hash.slice(1))?.tab;
+    if (tab === 'home' && legacyTab && PUBLIC_PAGES[legacyTab]) {
+      return { tab: legacyTab, notice: null };
+    }
+
     return { tab: 'home', notice: null };
   };
 
   const storedProfile = authService.getStoredProfile();
   const initialInfo = getInitialTabInfo(storedProfile);
 
+  const [pathname, setPathname] = useState(window.location.pathname);
   const [userProfile, setUserProfile] = useState<UserProfile | null>(storedProfile);
   const [activeTab, setActiveTabState] = useState<ActiveTab>(initialInfo.tab);
   const [authNotice, setAuthNotice] = useState<{ title: string; message: string; type?: 'admin' | 'history' | 'account' | 'general' } | null>(initialInfo.notice);
@@ -128,47 +125,47 @@ export default function App() {
 
     setActiveTabState(finalTab);
 
-    // Sync URL cleanly
-    const pathMap: Record<ActiveTab, string> = {
-      home: '/',
-      pricing: '/bang-gia',
-      supplies: '/bang-gia-vat-tu',
-      articles: '/goc-kien-thuc',
-      booking: '/dat-lich',
-      purchasing: '/thu-mua',
-      history: '/lich-su',
-      account: '/tai-khoan',
-      reviews: '/danh-gia',
-      auth: '/dang-nhap',
-      onboarding: '/onboarding',
-      admin: '/admin'
-    };
-
-    const targetPath = pathMap[finalTab] || '/';
-    if (window.location.pathname !== targetPath && !window.location.hash) {
+    const targetPath = PAGE_PATHS[finalTab];
+    if (window.location.pathname !== targetPath || (finalTab === 'home' && window.location.hash)) {
       window.history.pushState({ tab: finalTab }, '', targetPath);
+      setPathname(targetPath);
     }
   };
 
-  // Listen to browser Back / Forward buttons & Hash changes
   useEffect(() => {
-    const handlePopState = () => {
-      const currentProfile = authService.getStoredProfile();
-      const info = getInitialTabInfo(currentProfile);
+    const syncLocation = () => {
+      const info = getInitialTabInfo(authService.getStoredProfile());
+      setPathname(window.location.pathname);
       setActiveTabState(info.tab);
       setAuthNotice(info.notice);
     };
 
-    window.addEventListener('popstate', handlePopState);
-    return () => window.removeEventListener('popstate', handlePopState);
+    window.addEventListener('popstate', syncLocation);
+    window.addEventListener('hashchange', syncLocation);
+    return () => {
+      window.removeEventListener('popstate', syncLocation);
+      window.removeEventListener('hashchange', syncLocation);
+    };
   }, []);
+
+  const page = resolvePage(pathname);
+  useEffect(() => {
+    if (page?.slug) return;
+
+    const metadata = page && PUBLIC_PAGES[page.tab];
+    if (metadata) {
+      setPageMetadata(metadata.heading, metadata.description, page.path);
+    } else {
+      setPageMetadata((page && PRIVATE_PAGE_TITLES[page.tab]) || NOT_FOUND_TITLE, '', null, true);
+    }
+  }, [pathname]);
 
   // Automatically scroll to the top of the page whenever activeTab changes
   useEffect(() => {
     window.scrollTo({ top: 0, left: 0, behavior: 'instant' });
     document.documentElement.scrollTop = 0;
     document.body.scrollTop = 0;
-  }, [activeTab]);
+  }, [activeTab, pathname]);
 
   // Load customer booking history when logged in or profile changes
   useEffect(() => {
@@ -299,7 +296,14 @@ export default function App() {
 
       {/* Main Content Area */}
       <main className="flex-grow w-full">
-        {activeTab === 'home' && (
+        {!page && (
+          <div className="max-w-4xl mx-auto px-4 pt-40 pb-20">
+            <h1 className="text-2xl font-bold">{NOT_FOUND_TITLE}</h1>
+            <a className="text-[#005396] underline" href="/">Về trang chủ</a>
+          </div>
+        )}
+
+        {page && activeTab === 'home' && (
           <HomePage
             setActiveTab={setActiveTab}
             onSelectBookingPreset={handleSelectBookingPreset}
@@ -321,6 +325,7 @@ export default function App() {
 
         {activeTab === 'articles' && (
           <KnowledgePage
+            slug={page?.slug}
             setActiveTab={setActiveTab}
           />
         )}

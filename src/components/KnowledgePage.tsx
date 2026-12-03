@@ -1,8 +1,12 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import { ActiveTab, ArticleItem } from '../types';
 import { articleService } from '../services/articleService';
+import { articlePath } from '../routes';
+import { setPageMetadata } from '../lib/setPageMetadata';
+import { PageLink } from './PageLink';
 
 interface KnowledgePageProps {
+  slug?: string;
   setActiveTab: (tab: ActiveTab) => void;
 }
 
@@ -14,68 +18,37 @@ const CATEGORIES = [
   'Vệ sinh bảo dưỡng'
 ];
 
-export const KnowledgePage: React.FC<KnowledgePageProps> = ({ setActiveTab }) => {
+export const KnowledgePage: React.FC<KnowledgePageProps> = ({ slug, setActiveTab }) => {
   const [articles, setArticles] = useState<ArticleItem[]>([]);
   const [isLoading, setIsLoading] = useState<boolean>(true);
   const [selectedCategory, setSelectedCategory] = useState<string>('Tất cả');
   const [searchTerm, setSearchTerm] = useState<string>('');
-  const [activeArticle, setActiveArticle] = useState<ArticleItem | null>(null);
-
-  // Sync state from current URL
-  const syncFromURL = async () => {
-    setIsLoading(true);
-    const path = window.location.pathname;
-    const all = await articleService.fetchArticles({ publishedOnly: true });
-    setArticles(all);
-
-    // Extract slug from path like /goc-kien-thuc/slug-bai-viet
-    const parts = path.split('/').filter(Boolean);
-    if (parts.length >= 2 && parts[0] === 'goc-kien-thuc') {
-      const slug = parts[1];
-      const found = all.find(
-        (a) => a.slug.toLowerCase() === slug.toLowerCase() || String(a.id) === slug
-      );
-      if (found) {
-        setActiveArticle(found);
-      } else {
-        // Try fetching single from service
-        const fetched = await articleService.fetchArticleBySlug(slug);
-        setActiveArticle(fetched);
-      }
-    } else {
-      setActiveArticle(null);
-    }
-    setIsLoading(false);
-  };
+  const activeArticle = slug ? articles.find(
+    (article) => article.slug.toLowerCase() === slug.toLowerCase() || String(article.id) === slug
+  ) : undefined;
+  const articleMissing = Boolean(slug && !isLoading && !activeArticle);
 
   useEffect(() => {
-    syncFromURL();
-
-    const handlePopState = () => {
-      syncFromURL();
-    };
-
-    window.addEventListener('popstate', handlePopState);
-    return () => window.removeEventListener('popstate', handlePopState);
+    let cancelled = false;
+    articleService.fetchArticles({ publishedOnly: true }).then((all) => {
+      if (cancelled) return;
+      setArticles(all);
+      setIsLoading(false);
+    });
+    return () => { cancelled = true; };
   }, []);
 
-  const openArticleDetail = (article: ArticleItem) => {
-    setActiveArticle(article);
-    const targetPath = `/goc-kien-thuc/${article.slug}`;
-    if (window.location.pathname !== targetPath) {
-      window.history.pushState({ slug: article.slug }, '', targetPath);
+  useEffect(() => {
+    if (!slug) return;
+    if (activeArticle) {
+      const description = activeArticle.context.replace(/[#*`>]/g, '').replace(/\s+/g, ' ').trim().slice(0, 160);
+      setPageMetadata(activeArticle.title, description, articlePath(activeArticle.slug));
+    } else if (articleMissing) {
+      setPageMetadata('Không tìm thấy bài viết', '', null, true);
+    } else {
+      setPageMetadata('Góc kiến thức điện lạnh', '', null);
     }
-    window.scrollTo({ top: 0, behavior: 'smooth' });
-  };
-
-  const closeArticleDetail = () => {
-    setActiveArticle(null);
-    const targetPath = '/goc-kien-thuc';
-    if (window.location.pathname !== targetPath) {
-      window.history.pushState({}, '', targetPath);
-    }
-    window.scrollTo({ top: 0, behavior: 'smooth' });
-  };
+  }, [slug, activeArticle, articleMissing]);
 
   // Filter articles
   const filteredArticles = useMemo(() => {
@@ -188,20 +161,20 @@ export const KnowledgePage: React.FC<KnowledgePageProps> = ({ setActiveTab }) =>
           <div className="max-w-4xl mx-auto space-y-6">
             {/* Breadcrumb Navigation */}
             <div className="flex items-center gap-2 text-xs sm:text-sm text-gray-500 flex-wrap bg-white p-3 sm:p-4 rounded-2xl border border-gray-200 shadow-2xs">
-              <button
-                onClick={() => setActiveTab('home')}
+              <PageLink
+                tab="home" navigate={setActiveTab}
                 className="hover:text-[#005396] transition-colors flex items-center gap-1 cursor-pointer font-medium"
               >
                 <span className="material-symbols-outlined text-base">home</span>
                 <span>Trang chủ</span>
-              </button>
+              </PageLink>
               <span>/</span>
-              <button
-                onClick={closeArticleDetail}
+              <PageLink
+                tab="articles" navigate={setActiveTab}
                 className="hover:text-[#005396] transition-colors cursor-pointer font-medium"
               >
                 Góc kiến thức
-              </button>
+              </PageLink>
               <span>/</span>
               <span className="font-bold text-[#005396] truncate max-w-[220px] sm:max-w-xs">
                 {activeArticle.title}
@@ -209,13 +182,13 @@ export const KnowledgePage: React.FC<KnowledgePageProps> = ({ setActiveTab }) =>
             </div>
 
             {/* Back Button */}
-            <button
-              onClick={closeArticleDetail}
+            <PageLink
+              tab="articles" navigate={setActiveTab}
               className="inline-flex items-center gap-2 px-4 py-2 bg-white hover:bg-gray-100 text-[#005396] border border-[#005396]/20 rounded-xl text-xs sm:text-sm font-bold transition-all shadow-2xs cursor-pointer"
             >
               <span className="material-symbols-outlined text-lg">arrow_back</span>
               <span>Quay lại danh sách bài viết</span>
-            </button>
+            </PageLink>
 
             {/* Main Article Container */}
             <article className="bg-white rounded-3xl p-6 sm:p-10 border border-gray-200 shadow-sm space-y-6">
@@ -296,9 +269,9 @@ export const KnowledgePage: React.FC<KnowledgePageProps> = ({ setActiveTab }) =>
                     .filter((a) => a.id !== activeArticle.id)
                     .slice(0, 3)
                     .map((item) => (
-                      <div
+                      <a
                         key={item.id}
-                        onClick={() => openArticleDetail(item)}
+                        href={articlePath(item.slug)}
                         className="bg-white p-4 rounded-2xl border border-gray-200 shadow-2xs hover:shadow-md hover:border-[#005396]/30 transition-all cursor-pointer flex flex-col justify-between group"
                       >
                         <div className="space-y-2">
@@ -313,11 +286,18 @@ export const KnowledgePage: React.FC<KnowledgePageProps> = ({ setActiveTab }) =>
                           <span>{item.created_at}</span>
                           <span className="text-[#005396] font-bold group-hover:underline">Xem thêm →</span>
                         </div>
-                      </div>
+                      </a>
                     ))}
                 </div>
               </div>
             )}
+          </div>
+        ) : slug ? (
+          <div className="py-16 text-center space-y-3 bg-white rounded-2xl border border-gray-200">
+            <h1 className="text-xl font-bold">{isLoading ? 'Đang tải bài viết…' : 'Không tìm thấy bài viết'}</h1>
+            <PageLink tab="articles" navigate={setActiveTab} className="text-[#005396] underline">
+              Về góc kiến thức
+            </PageLink>
           </div>
         ) : (
           /* ARTICLES LIST VIEW MODE */
@@ -423,8 +403,8 @@ export const KnowledgePage: React.FC<KnowledgePageProps> = ({ setActiveTab }) =>
               <div className="space-y-8">
                 {/* Featured Hero Article */}
                 {featuredArticle && !searchTerm && selectedCategory === 'Tất cả' && (
-                  <div
-                    onClick={() => openArticleDetail(featuredArticle)}
+                  <a
+                    href={articlePath(featuredArticle.slug)}
                     className="bg-white rounded-3xl border border-gray-200 shadow-sm overflow-hidden hover:shadow-lg transition-all cursor-pointer group grid grid-cols-1 lg:grid-cols-12"
                   >
                     <div className="lg:col-span-7 h-64 lg:h-auto relative overflow-hidden">
@@ -465,7 +445,7 @@ export const KnowledgePage: React.FC<KnowledgePageProps> = ({ setActiveTab }) =>
                         </span>
                       </div>
                     </div>
-                  </div>
+                  </a>
                 )}
 
                 {/* Grid of Articles */}
@@ -474,9 +454,9 @@ export const KnowledgePage: React.FC<KnowledgePageProps> = ({ setActiveTab }) =>
                     ? filteredArticles
                     : regularArticles
                   ).map((item) => (
-                    <div
+                    <a
                       key={item.id}
-                      onClick={() => openArticleDetail(item)}
+                      href={articlePath(item.slug)}
                       className="bg-white rounded-2xl border border-gray-200 shadow-2xs overflow-hidden hover:shadow-md hover:border-[#005396]/30 transition-all cursor-pointer flex flex-col justify-between group"
                     >
                       <div>
@@ -517,7 +497,7 @@ export const KnowledgePage: React.FC<KnowledgePageProps> = ({ setActiveTab }) =>
                           <span className="material-symbols-outlined text-sm">chevron_right</span>
                         </span>
                       </div>
-                    </div>
+                    </a>
                   ))}
                 </div>
               </div>
